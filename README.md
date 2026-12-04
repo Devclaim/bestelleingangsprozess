@@ -108,6 +108,17 @@ Für den täglichen Einsatz mit 50–100 Bestellungen pro Tag wären einige UI/U
 - Filter und Sortierung in der URL speichern, damit Ansichten geteilt werden können
 - Kennzahlen über längere Zeiträume, z. B. Durchsatz und Fehlerquote pro Woche
 
+### Tests und Codequalität
+
+Der PoC enthält noch keine automatisierten Tests. Als Nächstes würde ich ergänzen:
+
+- Unit-Tests mit Vitest für die fachliche Logik, z. B. Pflichtfeldprüfung, Validierung der E-Mails und Kennzahlen
+- Integrationstests für die Verarbeitungskette mit den simulierten Diensten (Extraktion, ERP)
+- Prettier und ESLint für einheitliche Formatierung und statische Codeprüfung
+- Dieselben Prüfungen zusätzlich in der CI-Pipeline
+
 ## Persönliche Reflexion
 
 Die Anforderungsanalyse hat mich zunächst überfordert, da ich nur wenig über den tatsächlichen Bestellprozess wusste. Vermutlich wären weitere Informationen des Kunden notwendig, um gezielte Fragen stellen zu können. Deshalb ist mein Fragenkatalog relativ umfangreich und teilweise allgemein gehalten. Für diesen Teil habe ich deutlich länger gebraucht als die vorgesehenen 30 bis 60 Minuten.
+
+Bei der Umsetzung bin ich zu schnell in die eigentliche Entwicklung eingestiegen. Normalerweise starte ich mit einer Projektvorlage, die bereits Werkzeuge zur Qualitätssicherung mitbringt: Vitest für Tests, Prettier und ESLint für einheitliche Formatierung und statische Prüfung sowie Pre-Commit-Hooks, die diese Prüfungen vor jedem Commit ausführen. Das hätte ich auch hier von Anfang an einrichten sollen, statt mich direkt auf die Funktionen zu konzentrieren.
