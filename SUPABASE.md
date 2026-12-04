@@ -192,29 +192,6 @@ Dateien sollten später nach diesem Schema abgelegt werden:
 {intake_id}/{attachment_id}-{file_name}
 ```
 
-## 5. Einrichtung prüfen
-
-Im SQL Editor kann geprüft werden, ob alle Tabellen existieren:
-
-```sql
-select table_name
-from information_schema.tables
-where table_schema = 'public'
-order by table_name;
-```
-
-Erwartet werden:
-
-```text
-attachments
-order_intakes
-order_items
-orders
-status_history
-```
-
-Danach kann unter **Authentication → Users** geprüft werden, ob mindestens ein Testbenutzer vorhanden ist. Die Anwendung selbst wird im nächsten Schritt mit Supabase Auth und der Datenbank verbunden.
-
 ## Referenzen
 
 - [Supabase: Anmeldung mit Passwort](https://supabase.com/docs/guides/auth/passwords)

@@ -1,51 +1,79 @@
 # Automatisierter Bestelleingangsprozess
 
-## Lokal starten
+Proof of Concept für die automatische Verarbeitung von Bestell-E-Mails: Eingehende E-Mails werden gespeichert, die Bestelldaten per (simulierter) KI extrahiert, auf Vollständigkeit geprüft und an ein (simuliertes) ERP übermittelt. Ein geschütztes Dashboard zeigt alle Eingänge mit Status und Kennzahlen.
 
-Voraussetzung: Node.js und npm sind installiert.
-
-```bash
-npm install
-npm run dev
-```
-
-Die Einrichtung von Datenbank, Login und Storage ist in [SUPABASE.md](./SUPABASE.md) beschrieben.
-
-## Entwicklung
-
-- Mit `npm run check` Typen und Svelte-Code prüfen.
-- Mit `npm run build` den Produktions-Build testen.
-
-### Projektstruktur
+## Architektur
 
 ```text
-src/
-├── lib/
-│   ├── components/
-│   │   ├── ui/        Wiederverwendbare UI-Bausteine (Button, Card, Badge, FloatingDialog, …)
-│   │   ├── layout/    App-Rahmen (Header)
-│   │   ├── intake/    Fachliche Komponenten für Eingänge (Tabelle)
-│   │   └── debug/     Debug-Fenster und Mock-Werkzeuge
-│   ├── mock/          Mock-Daten: E-Mail-Fixtures inkl. erwarteter Extraktion
-│   ├── server/        Nur serverseitiger Code (Validierung, Services)
-│   └── types/         Gemeinsame TypeScript-Typen
-└── routes/
-    ├── (app)/         Angemeldeter Bereich: Dashboard und Eingangsdetails
-    ├── login/         Anmeldung mit E-Mail und Passwort
-    └── api/intakes/   Eingangs-API für E-Mails
+Browser ──► SvelteKit (Seiten, Login, API-Routen) ──► Supabase (PostgreSQL, Auth)
+                       │
+                       ├──► KI-Extraktion (simuliert: /api/mock/extraction)
+                       └──► ERP-Schnittstelle (simuliert: /api/mock/erp)
 ```
+
+Die gesamte Anwendung ist eine SvelteKit-App. Sie nimmt E-Mails über `POST /api/intakes` an, verarbeitet sie im Hintergrund und rendert das Dashboard serverseitig. Nur die Anwendung spricht mit Supabase; alle Schlüssel bleiben auf dem Server. Extraktion und ERP sind eigene HTTP-Endpunkte mit API-Key und lassen sich über Umgebungsvariablen durch echte Dienste ersetzen.
+
+![Prozessdiagramm des automatisierten Bestelleingangsprozesses](./prozessdiagramm.png)
+
+## Lokal starten
+
+Voraussetzungen: Node.js (aktuelle LTS-Version), npm und ein kostenloses Supabase-Projekt.
+
+1. Abhängigkeiten installieren:
+
+   ```bash
+   npm install
+   ```
+
+2. Umgebungsvariablen anlegen und die Supabase-Werte eintragen:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   | Variable | Bedeutung |
+   |---|---|
+   | `SUPABASE_URL` | Project URL des Supabase-Projekts |
+   | `SUPABASE_PUBLISHABLE_KEY` | Publishable Key, für die Anmeldung (RLS greift) |
+   | `SUPABASE_SECRET_KEY` | Secret Key, nur für die Verarbeitung im Hintergrund |
+   | `EXTRACTION_API_URL` / `EXTRACTION_API_KEY` | KI-Extraktion, Standard: simulierter Endpunkt |
+   | `ERP_API_URL` / `ERP_API_KEY` | ERP-Schnittstelle, Standard: simulierter Endpunkt |
+
+   Die URLs der simulierten Dienste zeigen auf `http://localhost:5173`. Läuft der Dev-Server auf einem anderen Port, müssen sie angepasst werden.
+
+3. Datenbank und Login in Supabase einrichten, wie in [SUPABASE.md](./SUPABASE.md) beschrieben.
+
+4. Anwendung starten und mit dem angelegten Benutzer anmelden:
+
+   ```bash
+   npm run dev
+   ```
+
+Im Entwicklungsmodus gibt es unten links ein Debug-Fenster. Es zeigt den Status von Supabase, Extraktion und ERP und kann Test-E-Mails einzeln oder alle auf einmal senden sowie alle Eingänge löschen.
+
+Typen prüfen: `npm run check`
+
+## Getroffene Annahmen
+
+- **Alles in SvelteKit, kein separates Backend.** Die Aufgabe erlaubt beides. Eine Anwendung hält den PoC klein und zeigt den Datenfluss trotzdem vollständig.
+- **Supabase statt Mock-Speicher.** Datenbank und Auth sind damit echt, und der Weg zur produktiven Lösung ist kurz.
+- **Datenmodell statt einer Tabelle `bestellungen`.** Eine E-Mail kann mehrere Bestellungen enthalten (z. B. zwei PDFs) und eine Bestellung mehrere Positionen. Deshalb gibt es Eingänge, Bestellungen, Positionen, Anhänge und einen Statusverlauf.
+- **Feinere Status als im Beispiel.** `neu`, `in_pruefung`, `fehlerhaft` und `uebermittelt` sind aufgeteilt, damit sichtbar ist, an welcher Stelle ein Eingang hängt (z. B. Extraktions- oder Übertragungsfehler, Klärung).
+- **Externe Dienste als eigene Endpunkte simuliert.** Extraktion und ERP werden wie echte APIs per URL und API-Key aufgerufen. Ein echter Dienst ersetzt den Mock, ohne dass sich der Code ändert. Die Extraktion liefert hinterlegte Beispieldaten passend zur Test-E-Mail; eine echte PDF-Verarbeitung findet nicht statt.
+- **Mock-Bestellungen über das Debug-Fenster.** Der Button zum Auslösen neuer Bestellungen liegt im Debug-Fenster statt im Dashboard, damit Testwerkzeuge klar von der eigentlichen Oberfläche getrennt sind. Das Fenster gibt es nur im Entwicklungsmodus.
+- **Nur die Anwendung spricht mit Supabase.** So bleiben Schlüssel und Datenzugriff an einer Stelle kontrolliert.
+- **E-Mail und Passwort statt Magic Link.** Für den PoC muss so kein E-Mail-Versand eingerichtet werden.
+- **Verarbeitung im Hintergrund.** Die Eingangs-API antwortet sofort, die Verarbeitung läuft danach weiter. Das funktioniert auf einem dauerhaft laufenden Node-Server; bei Serverless-Hosting wäre eine Warteschlange nötig.
+- **Nur Metadaten der Anhänge.** Originaldateien werden noch nicht gespeichert (siehe Ausblick).
+- **Eine Benutzerrolle.** Alle angemeldeten Mitarbeiter sehen alle Eingänge.
 
 ## Technisches Konzept
 
 Für die Umsetzung würde ich **SvelteKit** und **Supabase** einsetzen. Damit bleibt die Architektur für den Proof of Concept übersichtlich und kann trotzdem zu einer produktiven Lösung ausgebaut werden.
 
-![Prozessdiagramm des automatisierten Bestelleingangsprozesses](./prozessdiagramm.png)
-
 ### SvelteKit
 
-SvelteKit eignet sich für diese Aufgabe, weil damit das geforderte Dashboard und die Datenannahme in einer Anwendung umgesetzt werden können. Eine Server-Route nimmt die neue Mock-Bestellung entgegen und bildet die automatischen Schritte aus dem Prozessdiagramm ab: Daten extrahieren, Pflichtfelder prüfen, den Status setzen und die Bestellung zur späteren ERP-Übergabe vorbereiten. Das Dashboard zeigt anschließend die Bestellungen und Kennzahlen an.
-
-Für den Proof of Concept ist deshalb kein zusätzliches Backend notwendig. Das hält die Lösung klein und deckt trotzdem die in der Aufgabe verlangte Prozesskette vollständig ab.
+SvelteKit eignet sich für diese Aufgabe, weil damit das geforderte Dashboard und die Datenannahme in einer Anwendung umgesetzt werden können. Eine Server-Route nimmt die neue Bestellung entgegen und bildet die automatischen Schritte aus dem Prozessdiagramm ab: Daten extrahieren, Pflichtfelder prüfen, an das ERP übermitteln und den Status setzen. Das Dashboard zeigt anschließend die Bestellungen und Kennzahlen an.
 
 ### Supabase
 
@@ -58,15 +86,14 @@ Supabase übernimmt die technischen Basisdienste:
 
 Supabase bündelt damit Datenbank, Authentifizierung und Dateispeicher, ohne dass diese Funktionen selbst entwickelt und betrieben werden müssen. PostgreSQL bietet zudem eine belastbare Grundlage für Auswertungen wie Durchsatz und Fehlerquote.
 
-Nur die SvelteKit-Anwendung kommuniziert mit Supabase; der Browser spricht nie direkt mit der Datenbank. Die Anmeldesitzung liegt in einem httpOnly-Cookie, und alle Supabase-Schlüssel bleiben auf dem Server.
-
 ### Datenfluss
 
-1. Eine neue Bestellung wird an einen SvelteKit-Server-Endpunkt übergeben. Im Proof of Concept wird dies über das Debug-Fenster simuliert; produktiv könnte ein E-Mail-Dienst denselben Endpunkt per Webhook aufrufen.
-2. SvelteKit speichert den Eingang und das Originaldokument in Supabase und vergibt den Status `new`.
-3. Die Extraktion läuft über einen KI-Endpunkt, der im Proof of Concept simuliert wird (`/api/mock/extraction`, mit API-Key). Für einen echten Dienst werden nur `EXTRACTION_API_URL` und `EXTRACTION_API_KEY` geändert. Anschließend validiert SvelteKit die Pflichtfelder und setzt bei fehlenden Angaben den Status `clarification`. Vollständige Bestellungen gehen automatisch an das ERP, das ebenfalls simuliert wird (`/api/mock/erp`, mit API-Key, `ERP_API_URL` / `ERP_API_KEY`).
-4. Gültige Bestellungen werden über die ERP-Schnittstelle übertragen und nach bestätigter Übernahme mit ERP-ID als `transferred` gespeichert, sonst als `transfer_failed`.
-5. Das Dashboard liest Bestellungen und Kennzahlen aus Supabase und zeigt dadurch jederzeit den aktuellen Prozessstand an.
+1. Eine neue E-Mail wird an `POST /api/intakes` übergeben. Im PoC geschieht das über das Debug-Fenster; produktiv könnte ein E-Mail-Dienst denselben Endpunkt per Webhook aufrufen.
+2. SvelteKit prüft die E-Mail, speichert den Eingang mit Anhang-Metadaten in Supabase und vergibt den Status `new`.
+3. Die KI-Extraktion liefert die Bestelldaten als JSON. Schlägt sie fehl, endet der Eingang als `extraction_failed`.
+4. SvelteKit prüft die Pflichtfelder. Fehlen Angaben, wird der Eingang mit Grund auf `clarification` gesetzt und nicht an das ERP übergeben.
+5. Vollständige Bestellungen gehen an das ERP, mit der lokalen ID als Referenz. Nach bestätigter Übernahme wird die ERP-ID gespeichert und der Status `transferred` gesetzt, sonst `transfer_failed`.
+6. Jede Statusänderung wird im Verlauf festgehalten. Das Dashboard liest Eingänge und Kennzahlen aus Supabase und aktualisiert sich, solange Eingänge verarbeitet werden.
 
 ## Ausblick
 
@@ -122,3 +149,5 @@ Der PoC enthält noch keine automatisierten Tests. Als Nächstes würde ich erg�
 Die Anforderungsanalyse hat mich zunächst überfordert, da ich nur wenig über den tatsächlichen Bestellprozess wusste. Vermutlich wären weitere Informationen des Kunden notwendig, um gezielte Fragen stellen zu können. Deshalb ist mein Fragenkatalog relativ umfangreich und teilweise allgemein gehalten. Für diesen Teil habe ich deutlich länger gebraucht als die vorgesehenen 30 bis 60 Minuten.
 
 Bei der Umsetzung bin ich zu schnell in die eigentliche Entwicklung eingestiegen. Normalerweise starte ich mit einer Projektvorlage, die bereits Werkzeuge zur Qualitätssicherung mitbringt: Vitest für Tests, Prettier und ESLint für einheitliche Formatierung und statische Prüfung sowie Pre-Commit-Hooks, die diese Prüfungen vor jedem Commit ausführen. Das hätte ich auch hier von Anfang an einrichten sollen, statt mich direkt auf die Funktionen zu konzentrieren.
+
+Auch technisch wäre ein besseres Setup möglich gewesen. Die Anwendung nutzt die klassischen SvelteKit-Mittel (`load`, Form Actions, `+server.ts`-Endpunkte). Die neueren Remote Functions (`query`, `form`, `command`) hätten das gezielte Nachladen einzelner Daten und die Anbindung der Aktionen vereinfacht. Weil ich das Gefühl hatte, zu schnell Zeit zu verlieren, habe ich solche Entscheidungen nicht bewusst getroffen, sondern schlicht vergessen. Beim nächsten Mal würde ich vorab definierte KI-Agenten bzw. Projektanweisungen nutzen, die festhalten, wie der Code geschrieben werden soll und dass zum Beispiel Remote Functions bevorzugt werden. So fließen solche Vorgaben von Anfang an in die Umsetzung ein.
