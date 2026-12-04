@@ -1,1 +1,21 @@
 @import 'tailwindcss';
+
+@layer base {
+	/* App is dark-only: native controls, scrollbars and the page background follow. */
+	html {
+		color-scheme: dark;
+		background-color: var(--color-slate-950);
+		color: var(--color-slate-100);
+	}
+
+	/* Tailwind v4 resets buttons to cursor: default; restore the pointer for all clickable controls. */
+	button:not(:disabled),
+	[role='button']:not([aria-disabled='true']),
+	summary,
+	select,
+	input[type='checkbox'],
+	input[type='radio'],
+	label[for] {
+		cursor: pointer;
+	}
+}

@@ -37,94 +37,109 @@ Die Anwendung fordert den Link später mit `signInWithOtp()` und `shouldCreateUs
 
 ## 3. Datenbank einrichten
 
-Im Supabase-Dashboard den **SQL Editor** öffnen, ein neues Query anlegen und das folgende SQL einmal vollständig ausführen.
+Im Supabase-Dashboard den **SQL Editor** öffnen, ein neues Query anlegen und das folgende SQL einmal vollständig ausführen. Alle Bezeichner sind englisch, passend zum TypeScript-Code.
+
+Eine E-Mail (`order_intakes`) kann mehrere Bestellungen (`orders`) erzeugen, z. B. zwei PDFs oder ein Sammel-PDF. Jede Bestellung merkt sich, ob sie aus dem E-Mail-Text oder aus einem bestimmten Anhang stammt.
 
 ```sql
-create type public.eingangsstatus as enum (
-  'neu',
-  'in_extraktion',
-  'in_pruefung',
-  'in_klaerung',
-  'extraktionsfehler',
-  'uebertragungsfehler',
-  'uebermittelt'
+create type public.intake_status as enum (
+  'new',
+  'extracting',
+  'review',
+  'clarification',
+  'extraction_failed',
+  'transfer_failed',
+  'transferred'
 );
 
-create table public.bestelleingaenge (
+create type public.order_source as enum (
+  'email_body',
+  'attachment'
+);
+
+create table public.order_intakes (
   id uuid primary key default gen_random_uuid(),
   message_id text not null unique,
-  absender text not null,
-  empfaenger text not null,
-  betreff text not null,
-  textinhalt text,
-  eingegangen_am timestamptz not null,
-  angenommen_am timestamptz not null default now(),
-  status public.eingangsstatus not null default 'neu',
-  fehlergrund text,
-  verarbeitungsversuche integer not null default 0
-    check (verarbeitungsversuche >= 0)
+  sender text not null,
+  recipient text not null,
+  subject text not null,
+  body text,
+  received_at timestamptz not null,
+  accepted_at timestamptz not null default now(),
+  status public.intake_status not null default 'new',
+  error_reason text,
+  processing_attempts integer not null default 0
+    check (processing_attempts >= 0)
 );
 
-create table public.anhaenge (
+create table public.attachments (
   id uuid primary key default gen_random_uuid(),
-  bestelleingang_id uuid not null
-    references public.bestelleingaenge(id) on delete cascade,
-  dateiname text not null,
-  dateityp text not null,
-  groesse bigint not null check (groesse >= 0),
+  intake_id uuid not null
+    references public.order_intakes(id) on delete cascade,
+  file_name text not null,
+  content_type text not null,
+  size bigint not null check (size >= 0),
   storage_path text unique,
-  pruefsumme text,
-  erstellt_am timestamptz not null default now()
+  checksum text,
+  created_at timestamptz not null default now()
 );
 
-create table public.bestellungen (
+create table public.orders (
   id uuid primary key default gen_random_uuid(),
-  bestelleingang_id uuid not null unique
-    references public.bestelleingaenge(id) on delete cascade,
-  kundenname text,
-  bestellnummer text,
-  bestelldatum date,
-  lieferadresse text,
+  intake_id uuid not null
+    references public.order_intakes(id) on delete cascade,
+  source public.order_source not null,
+  attachment_id uuid
+    references public.attachments(id) on delete set null,
+  customer_name text,
+  order_number text,
+  order_date date,
+  delivery_address text,
   erp_id text unique,
-  extraktion_rohdaten jsonb,
-  erstellt_am timestamptz not null default now(),
-  aktualisiert_am timestamptz not null default now()
+  extraction_raw jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (source = 'email_body' or attachment_id is not null)
 );
 
-create table public.bestellpositionen (
+create table public.order_items (
   id uuid primary key default gen_random_uuid(),
-  bestellung_id uuid not null
-    references public.bestellungen(id) on delete cascade,
-  artikelnummer text,
-  bezeichnung text,
-  menge numeric check (menge is null or menge > 0),
-  erstellt_am timestamptz not null default now()
+  order_id uuid not null
+    references public.orders(id) on delete cascade,
+  item_number text,
+  description text,
+  quantity numeric check (quantity is null or quantity > 0),
+  created_at timestamptz not null default now()
 );
 
-create table public.statusverlauf (
+create table public.status_history (
   id uuid primary key default gen_random_uuid(),
-  bestelleingang_id uuid not null
-    references public.bestelleingaenge(id) on delete cascade,
-  status_vorher public.eingangsstatus,
-  status_nachher public.eingangsstatus not null,
-  grund text,
-  erstellt_am timestamptz not null default now()
+  intake_id uuid not null
+    references public.order_intakes(id) on delete cascade,
+  status_before public.intake_status,
+  status_after public.intake_status not null,
+  reason text,
+  changed_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
 );
 
-create index bestelleingaenge_status_idx
-  on public.bestelleingaenge(status);
+create index order_intakes_status_idx
+  on public.order_intakes(status);
 
-create index bestelleingaenge_eingegangen_am_idx
-  on public.bestelleingaenge(eingegangen_am desc);
+create index order_intakes_received_at_idx
+  on public.order_intakes(received_at desc);
 
-create index anhaenge_bestelleingang_id_idx
-  on public.anhaenge(bestelleingang_id);
+create index attachments_intake_id_idx
+  on public.attachments(intake_id);
 
-create index bestellpositionen_bestellung_id_idx
-  on public.bestellpositionen(bestellung_id);
+create index orders_intake_id_idx
+  on public.orders(intake_id);
 
-create index statusverlauf_bestelleingang_id_idx
-  on public.statusverlauf(bestelleingang_id, erstellt_am desc);
+create index order_items_order_id_idx
+  on public.order_items(order_id);
+
+create index status_history_intake_id_idx
+  on public.status_history(intake_id, created_at desc);
 ```
 
 ## 4. Row Level Security einrichten
@@ -134,78 +149,78 @@ Der PoC ist eine interne Anwendung: Alle eingeladenen und angemeldeten Benutzer 
 Den folgenden Block ebenfalls im SQL Editor ausführen:
 
 ```sql
-alter table public.bestelleingaenge enable row level security;
-alter table public.anhaenge enable row level security;
-alter table public.bestellungen enable row level security;
-alter table public.bestellpositionen enable row level security;
-alter table public.statusverlauf enable row level security;
+alter table public.order_intakes enable row level security;
+alter table public.attachments enable row level security;
+alter table public.orders enable row level security;
+alter table public.order_items enable row level security;
+alter table public.status_history enable row level security;
 
-revoke all on table public.bestelleingaenge from anon, authenticated;
-revoke all on table public.anhaenge from anon, authenticated;
-revoke all on table public.bestellungen from anon, authenticated;
-revoke all on table public.bestellpositionen from anon, authenticated;
-revoke all on table public.statusverlauf from anon, authenticated;
+revoke all on table public.order_intakes from anon, authenticated;
+revoke all on table public.attachments from anon, authenticated;
+revoke all on table public.orders from anon, authenticated;
+revoke all on table public.order_items from anon, authenticated;
+revoke all on table public.status_history from anon, authenticated;
 
-grant select, insert, update on table public.bestelleingaenge to authenticated;
-grant select, insert, update on table public.anhaenge to authenticated;
-grant select, insert, update on table public.bestellungen to authenticated;
-grant select, insert, update on table public.bestellpositionen to authenticated;
-grant select, insert on table public.statusverlauf to authenticated;
+grant select, insert, update on table public.order_intakes to authenticated;
+grant select, insert, update on table public.attachments to authenticated;
+grant select, insert, update on table public.orders to authenticated;
+grant select, insert, update on table public.order_items to authenticated;
+grant select, insert on table public.status_history to authenticated;
 
-create policy "Angemeldete Benutzer lesen Bestelleingaenge"
-  on public.bestelleingaenge for select
+create policy "authenticated can read order_intakes"
+  on public.order_intakes for select
   to authenticated using (true);
 
-create policy "Angemeldete Benutzer erstellen Bestelleingaenge"
-  on public.bestelleingaenge for insert
+create policy "authenticated can insert order_intakes"
+  on public.order_intakes for insert
   to authenticated with check (true);
 
-create policy "Angemeldete Benutzer bearbeiten Bestelleingaenge"
-  on public.bestelleingaenge for update
+create policy "authenticated can update order_intakes"
+  on public.order_intakes for update
   to authenticated using (true) with check (true);
 
-create policy "Angemeldete Benutzer lesen Anhaenge"
-  on public.anhaenge for select
+create policy "authenticated can read attachments"
+  on public.attachments for select
   to authenticated using (true);
 
-create policy "Angemeldete Benutzer erstellen Anhaenge"
-  on public.anhaenge for insert
+create policy "authenticated can insert attachments"
+  on public.attachments for insert
   to authenticated with check (true);
 
-create policy "Angemeldete Benutzer bearbeiten Anhaenge"
-  on public.anhaenge for update
+create policy "authenticated can update attachments"
+  on public.attachments for update
   to authenticated using (true) with check (true);
 
-create policy "Angemeldete Benutzer lesen Bestellungen"
-  on public.bestellungen for select
+create policy "authenticated can read orders"
+  on public.orders for select
   to authenticated using (true);
 
-create policy "Angemeldete Benutzer erstellen Bestellungen"
-  on public.bestellungen for insert
+create policy "authenticated can insert orders"
+  on public.orders for insert
   to authenticated with check (true);
 
-create policy "Angemeldete Benutzer bearbeiten Bestellungen"
-  on public.bestellungen for update
+create policy "authenticated can update orders"
+  on public.orders for update
   to authenticated using (true) with check (true);
 
-create policy "Angemeldete Benutzer lesen Bestellpositionen"
-  on public.bestellpositionen for select
+create policy "authenticated can read order_items"
+  on public.order_items for select
   to authenticated using (true);
 
-create policy "Angemeldete Benutzer erstellen Bestellpositionen"
-  on public.bestellpositionen for insert
+create policy "authenticated can insert order_items"
+  on public.order_items for insert
   to authenticated with check (true);
 
-create policy "Angemeldete Benutzer bearbeiten Bestellpositionen"
-  on public.bestellpositionen for update
+create policy "authenticated can update order_items"
+  on public.order_items for update
   to authenticated using (true) with check (true);
 
-create policy "Angemeldete Benutzer lesen Statusverlauf"
-  on public.statusverlauf for select
+create policy "authenticated can read status_history"
+  on public.status_history for select
   to authenticated using (true);
 
-create policy "Angemeldete Benutzer erstellen Statusverlauf"
-  on public.statusverlauf for insert
+create policy "authenticated can insert status_history"
+  on public.status_history for insert
   to authenticated with check (true);
 ```
 
@@ -215,29 +230,29 @@ Der Bucket wird später für PDF-Dateien und andere Originalanhänge verwendet. 
 
 ```sql
 insert into storage.buckets (id, name, public)
-values ('bestelldokumente', 'bestelldokumente', false);
+values ('order-documents', 'order-documents', false);
 
-create policy "Angemeldete Benutzer lesen Bestelldokumente"
+create policy "authenticated can read order-documents"
   on storage.objects for select
   to authenticated
-  using (bucket_id = 'bestelldokumente');
+  using (bucket_id = 'order-documents');
 
-create policy "Angemeldete Benutzer laden Bestelldokumente hoch"
+create policy "authenticated can upload order-documents"
   on storage.objects for insert
   to authenticated
-  with check (bucket_id = 'bestelldokumente');
+  with check (bucket_id = 'order-documents');
 
-create policy "Angemeldete Benutzer aktualisieren Bestelldokumente"
+create policy "authenticated can update order-documents"
   on storage.objects for update
   to authenticated
-  using (bucket_id = 'bestelldokumente')
-  with check (bucket_id = 'bestelldokumente');
+  using (bucket_id = 'order-documents')
+  with check (bucket_id = 'order-documents');
 ```
 
 Dateien sollten später nach diesem Schema abgelegt werden:
 
 ```text
-{bestelleingang_id}/{anhang_id}-{dateiname}
+{intake_id}/{attachment_id}-{file_name}
 ```
 
 ## 6. Einrichtung prüfen
@@ -254,11 +269,11 @@ order by table_name;
 Erwartet werden:
 
 ```text
-anhaenge
-bestelleingaenge
-bestellungen
-bestellpositionen
-statusverlauf
+attachments
+order_intakes
+order_items
+orders
+status_history
 ```
 
 Danach kann unter **Authentication → Users** geprüft werden, ob mindestens ein Testbenutzer vorhanden ist. Die Anwendung selbst wird im nächsten Schritt mit Supabase Auth und der Datenbank verbunden.

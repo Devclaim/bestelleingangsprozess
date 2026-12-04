@@ -16,6 +16,25 @@ Die Einrichtung von Datenbank, Magic-Link-Login und Storage ist in [SUPABASE.md]
 - Mit `npm run check` Typen und Svelte-Code prüfen.
 - Mit `npm run build` den Produktions-Build testen.
 
+### Projektstruktur
+
+```text
+src/
+├── lib/
+│   ├── components/
+│   │   ├── ui/        Wiederverwendbare UI-Bausteine (Button, Card, Badge, FloatingDialog, …)
+│   │   ├── layout/    App-Rahmen (Header)
+│   │   ├── intake/    Fachliche Komponenten für Eingänge (Tabelle)
+│   │   └── debug/     Debug-Fenster und Mock-Werkzeuge
+│   ├── mock/          Mock-Daten: E-Mail-Fixtures inkl. erwarteter Extraktion
+│   ├── server/        Nur serverseitiger Code (Validierung, Services)
+│   └── types/         Gemeinsame TypeScript-Typen
+└── routes/
+    ├── (app)/         Angemeldeter Bereich: Dashboard und Eingangsdetails
+    ├── login/         Magic-Link-Anmeldung
+    └── api/intakes/   Eingangs-API für E-Mails
+```
+
 ## Technisches Konzept
 
 Für die Umsetzung würde ich **SvelteKit** und **Supabase** einsetzen. Damit bleibt die Architektur für den Proof of Concept übersichtlich und kann trotzdem zu einer produktiven Lösung ausgebaut werden.
@@ -42,9 +61,9 @@ Supabase bündelt damit Datenbank, Authentifizierung und Dateispeicher, ohne das
 ### Datenfluss
 
 1. Eine neue Bestellung wird an einen SvelteKit-Server-Endpunkt übergeben. Im Proof of Concept wird dies über den Button im Dashboard simuliert; produktiv könnte ein E-Mail-Dienst denselben Endpunkt per Webhook aufrufen.
-2. SvelteKit speichert den Eingang und das Originaldokument in Supabase und vergibt den Status `neu`.
-3. Die Extraktion wird im Proof of Concept durch Mock-Daten simuliert. Anschließend validiert SvelteKit die Pflichtfelder und setzt den Status beispielsweise auf `in_pruefung` oder `fehlerhaft`.
-4. Gültige Bestellungen werden über die ERP-Schnittstelle übertragen und nach bestätigter Übernahme als `uebermittelt` gespeichert.
+2. SvelteKit speichert den Eingang und das Originaldokument in Supabase und vergibt den Status `new`.
+3. Die Extraktion wird im Proof of Concept durch Mock-Daten simuliert. Anschließend validiert SvelteKit die Pflichtfelder und setzt den Status beispielsweise auf `review`, `clarification` oder `extraction_failed`.
+4. Gültige Bestellungen werden über die ERP-Schnittstelle übertragen und nach bestätigter Übernahme als `transferred` gespeichert.
 5. Das Dashboard liest Bestellungen und Kennzahlen aus Supabase und zeigt dadurch jederzeit den aktuellen Prozessstand an.
 
 ## Persönliche Reflexion
