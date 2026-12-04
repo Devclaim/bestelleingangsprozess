@@ -1,14 +1,14 @@
-<!-- Mockup: later calls supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } }). -->
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import Button from '#lib/components/ui/Button.svelte';
+	import type { PageProps } from './$types';
 
-	let email = $state('');
-	let sent = $state(false);
+	let { data, form }: PageProps = $props();
 
-	function requestMagicLink(event: SubmitEvent) {
-		event.preventDefault();
-		sent = true;
-	}
+	let submitting = $state(false);
+
+	const inputClass =
+		'mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 placeholder:text-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none';
 </script>
 
 <svelte:head>
@@ -26,36 +26,54 @@
 		</div>
 
 		<div class="rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-sm shadow-black/20">
-			{#if sent}
-				<h1 class="text-lg font-semibold">Prüfe dein Postfach</h1>
-				<p class="mt-2 text-sm text-slate-400">
-					Falls <span class="font-medium text-slate-100">{email}</span> freigeschaltet ist, wurde ein
-					Anmeldelink verschickt. Der Link ist nur kurze Zeit gültig.
+			<h1 class="text-lg font-semibold">Anmelden</h1>
+
+			{#if form?.error}
+				<p class="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+					{form.error}
 				</p>
-				<Button variant="secondary" class="mt-5 w-full" onclick={() => (sent = false)}>
-					Andere E-Mail-Adresse verwenden
-				</Button>
-			{:else}
-				<h1 class="text-lg font-semibold">Anmelden</h1>
-				<p class="mt-1 text-sm text-slate-400">
-					Wir senden dir einen Anmeldelink per E-Mail. Nur eingeladene Mitarbeitende haben Zugang.
-				</p>
-				<form class="mt-5 space-y-4" onsubmit={requestMagicLink}>
-					<div>
-						<label for="email" class="block text-sm font-medium">E-Mail-Adresse</label>
-						<input
-							id="email"
-							type="email"
-							required
-							autocomplete="email"
-							bind:value={email}
-							placeholder="name@handels-gmbh.de"
-							class="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 placeholder:text-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-						/>
-					</div>
-					<Button type="submit" class="w-full">Magic Link senden</Button>
-				</form>
 			{/if}
+
+			<form
+				method="POST"
+				class="mt-5 space-y-4"
+				use:enhance={() => {
+					submitting = true;
+					return async ({ update }) => {
+						await update({ reset: false });
+						submitting = false;
+					};
+				}}
+			>
+				<input type="hidden" name="redirectTo" value={data.redirectTo} />
+				<div>
+					<label for="email" class="block text-sm font-medium">E-Mail-Adresse</label>
+					<input
+						id="email"
+						name="email"
+						type="email"
+						required
+						autocomplete="email"
+						value={form?.email ?? ''}
+						placeholder="name@handels-gmbh.de"
+						class={inputClass}
+					/>
+				</div>
+				<div>
+					<label for="password" class="block text-sm font-medium">Passwort</label>
+					<input
+						id="password"
+						name="password"
+						type="password"
+						required
+						autocomplete="current-password"
+						class={inputClass}
+					/>
+				</div>
+				<Button type="submit" class="w-full" disabled={submitting}>
+					{submitting ? 'Wird angemeldet …' : 'Anmelden'}
+				</Button>
+			</form>
 		</div>
 	</div>
 </main>

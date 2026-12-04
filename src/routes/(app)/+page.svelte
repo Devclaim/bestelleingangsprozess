@@ -6,10 +6,11 @@
 	import { computeMetrics } from '#lib/intake-metrics.js';
 	import { errorStatuses, processingStatuses } from '#lib/intake-status.js';
 	import type { OrderIntake } from '#lib/types/intake.js';
+	import type { PageProps } from './$types';
 
-	// TODO(supabase): load intakes from Supabase in +page.server.ts and pass them via data.
-	const intakes: OrderIntake[] = [];
-	const metrics = computeMetrics(intakes);
+	let { data }: PageProps = $props();
+	let intakes = $derived(data.intakes);
+	let metrics = $derived(computeMetrics(intakes));
 
 	const filters: { id: string; label: string; matches: (intake: OrderIntake) => boolean }[] = [
 		{ id: 'all', label: 'Alle', matches: () => true },

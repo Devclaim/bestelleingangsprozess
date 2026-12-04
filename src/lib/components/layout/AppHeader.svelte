@@ -1,6 +1,5 @@
 <script lang="ts">
-	// TODO(supabase): pass the signed-in user's email from the session.
-	let { userEmail = null }: { userEmail?: string | null } = $props();
+	let { userEmail }: { userEmail: string } = $props();
 </script>
 
 <header class="border-b border-slate-800 bg-slate-900">
@@ -14,16 +13,15 @@
 		</a>
 
 		<div class="flex items-center gap-3 text-sm">
-			{#if userEmail}
-				<span class="hidden text-slate-400 md:inline">{userEmail}</span>
-				<a href="/login" class="rounded-lg px-3 py-1.5 font-medium text-slate-400 hover:bg-slate-800">
+			<span class="hidden text-slate-400 md:inline">{userEmail}</span>
+			<form method="POST" action="/logout">
+				<button
+					type="submit"
+					class="rounded-lg px-3 py-1.5 font-medium text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+				>
 					Abmelden
-				</a>
-			{:else}
-				<a href="/login" class="rounded-lg px-3 py-1.5 font-medium text-slate-400 hover:bg-slate-800">
-					Anmelden
-				</a>
-			{/if}
+				</button>
+			</form>
 		</div>
 	</div>
 </header>

@@ -1,16 +1,20 @@
 import { defineEnvVars } from '@sveltejs/kit/env';
 
+// All Supabase values are server-only: the browser never talks to Supabase directly.
+// Optional so the app starts without Supabase; the debug status shows what is missing.
 const optional = (value: string | undefined) => (value?.trim() ? value.trim() : undefined);
 
 export const variables = defineEnvVars({
-	PUBLIC_SUPABASE_URL: {
-		public: true,
+	SUPABASE_URL: {
 		description: 'Project URL of the Supabase project, e.g. https://xyz.supabase.co',
 		schema: optional
 	},
-	PUBLIC_SUPABASE_PUBLISHABLE_KEY: {
-		public: true,
-		description: 'Publishable (anon) key of the Supabase project',
+	SUPABASE_PUBLISHABLE_KEY: {
+		description: 'Publishable key; used with the user session, RLS applies',
+		schema: optional
+	},
+	SUPABASE_SECRET_KEY: {
+		description: 'Secret key; bypasses RLS. Only used by the intake API',
 		schema: optional
 	}
 });

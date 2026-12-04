@@ -1,38 +1,43 @@
-import { createOrderIntake } from '#lib/server/intake/intake-service.js';
+// Intake endpoint for incoming emails. Open in the PoC; see "Ausblick" in README.md.
+import { storeIncomingEmail } from '#lib/server/intake/intake-service.js';
 import { validateIncomingEmail } from '#lib/server/intake/intake-validation.js';
+import { createAdminClient } from '#lib/server/supabase/clients.js';
 import type { ApiErrorResponse } from '#lib/types/intake.js';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
+function errorResponse(status: number, error: string, details?: string[]) {
+	return json({ error, details } satisfies ApiErrorResponse, { status });
+}
+
 export const POST: RequestHandler = async ({ request }) => {
 	if (!request.headers.get('content-type')?.includes('application/json')) {
-		return json(
-			{ error: 'Content-Type must be application/json.' } satisfies ApiErrorResponse,
-			{ status: 415 }
-		);
+		return errorResponse(415, 'Content-Type must be application/json.');
 	}
 
 	let body: unknown;
 	try {
 		body = await request.json();
 	} catch {
-		return json(
-			{ error: 'The request does not contain valid JSON.' } satisfies ApiErrorResponse,
-			{ status: 400 }
-		);
+		return errorResponse(400, 'The request does not contain valid JSON.');
 	}
 
 	const result = validateIncomingEmail(body);
 	if (!result.success) {
-		return json(
-			{
-				error: 'The email data is invalid.',
-				details: result.errors
-			} satisfies ApiErrorResponse,
-			{ status: 400 }
-		);
+		return errorResponse(400, 'The email data is invalid.', result.errors);
 	}
 
-	const intake = createOrderIntake(result.data);
-	return json(intake, { status: 201 });
+	const supabase = createAdminClient();
+	if (!supabase) {
+		return errorResponse(503, 'Storage is not configured (SUPABASE_SECRET_KEY missing).');
+	}
+
+	const stored = await storeIncomingEmail(supabase, result.data);
+	if (!stored.ok) {
+		if (stored.reason === 'duplicate') return errorResponse(409, stored.message);
+		console.error('Storing intake failed:', stored.message);
+		return errorResponse(500, 'The email could not be stored.');
+	}
+
+	return json(stored.intake, { status: 201 });
 };

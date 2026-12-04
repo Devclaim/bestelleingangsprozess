@@ -3,6 +3,7 @@
 	Only the email payload is sent; expected orders stay mock metadata.
 -->
 <script lang="ts">
+	import { invalidateAll } from '$app/navigation';
 	import Button from '#lib/components/ui/Button.svelte';
 	import { emailFixtures } from '#lib/mock/email-fixtures.js';
 
@@ -35,6 +36,8 @@
 				httpStatus: res.status,
 				body: await res.json()
 			};
+			// Reload page data so the dashboard shows the new intake.
+			if (res.status === 201) await invalidateAll();
 		} catch {
 			result = { ok: false, httpStatus: null, body: { error: 'API nicht erreichbar' } };
 		} finally {
