@@ -1,5 +1,19 @@
 # Automatisierter Bestelleingangsprozess
 
+## Lokal starten
+
+Voraussetzung: Node.js und npm sind installiert.
+
+```bash
+npm install
+npm run dev
+```
+
+## Entwicklung
+
+- Mit `npm run check` Typen und Svelte-Code prüfen.
+- Mit `npm run build` den Produktions-Build testen.
+
 ## Technisches Konzept
 
 Für die Umsetzung würde ich **SvelteKit** und **Supabase** einsetzen. Damit bleibt die Architektur für den Proof of Concept übersichtlich und kann trotzdem zu einer produktiven Lösung ausgebaut werden.
