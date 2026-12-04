@@ -9,6 +9,8 @@ npm install
 npm run dev
 ```
 
+Die Einrichtung von Datenbank, Magic-Link-Login und Storage ist in [SUPABASE.md](./SUPABASE.md) beschrieben.
+
 ## Entwicklung
 
 - Mit `npm run check` Typen und Svelte-Code prüfen.
