@@ -13,6 +13,22 @@ export const variables = defineEnvVars({
 		description: 'Publishable key; used with the user session, RLS applies',
 		schema: optional
 	},
+	EXTRACTION_API_URL: {
+		description: 'URL of the extraction (AI) service; in the PoC the simulated /api/mock/extraction',
+		schema: optional
+	},
+	EXTRACTION_API_KEY: {
+		description: 'API key for the extraction service',
+		schema: optional
+	},
+		ERP_API_URL: {
+		description: 'URL of the ERP order interface; in the PoC the simulated /api/mock/erp',
+		schema: optional
+	},
+	ERP_API_KEY: {
+		description: 'API key for the ERP interface',
+		schema: optional
+	},
 	SUPABASE_SECRET_KEY: {
 		description: 'Secret key; bypasses RLS. Only used by the intake API',
 		schema: optional

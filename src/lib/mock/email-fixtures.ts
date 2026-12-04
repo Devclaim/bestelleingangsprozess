@@ -14,7 +14,7 @@ export interface EmailFixture {
 	title: string;
 	description: string;
 	expectedHttpStatus: 201 | 400;
-	expectedFutureStatus?: 'review' | 'clarification' | 'extraction_failed';
+	expectedFutureStatus?: 'transferred' | 'transfer_failed' | 'clarification' | 'extraction_failed';
 	payload: unknown;
 	expectedOrders: ExpectedMockOrder[];
 }
@@ -45,7 +45,7 @@ export const emailFixtures: EmailFixture[] = [
 		title: 'Standardbestellung',
 		description: 'Eine vollständige Bestellung in einem PDF-Anhang.',
 		expectedHttpStatus: 201,
-		expectedFutureStatus: 'review',
+		expectedFutureStatus: 'transferred',
 		payload: baseEmail,
 		expectedOrders: [
 			{
@@ -63,7 +63,7 @@ export const emailFixtures: EmailFixture[] = [
 		title: 'Bestellung im E-Mail-Text',
 		description: 'Kein Anhang; alle Bestelldaten stehen direkt im Text.',
 		expectedHttpStatus: 201,
-		expectedFutureStatus: 'review',
+		expectedFutureStatus: 'transferred',
 		payload: email({
 			messageId: 'mock-email-text-5001@example.test',
 			subject: 'Bestellung 5001 ohne Anhang',
@@ -85,7 +85,7 @@ export const emailFixtures: EmailFixture[] = [
 		title: 'Zwei Bestellungen in zwei Anhängen',
 		description: 'Jeder PDF-Anhang enthält eine eigenständige Bestellung.',
 		expectedHttpStatus: 201,
-		expectedFutureStatus: 'review',
+		expectedFutureStatus: 'transferred',
 		payload: email({
 			messageId: 'mock-zwei-attachments@example.test',
 			subject: 'Bestellungen 6001 und 6002',
@@ -119,7 +119,7 @@ export const emailFixtures: EmailFixture[] = [
 		title: 'Zwei Bestellungen in einem Anhang',
 		description: 'Ein Sammel-PDF enthält zwei getrennte Bestellungen.',
 		expectedHttpStatus: 201,
-		expectedFutureStatus: 'review',
+		expectedFutureStatus: 'transferred',
 		payload: email({
 			messageId: 'mock-sammelanhang@example.test',
 			subject: 'Sammeldatei Bestellungen 7001 und 7002',
@@ -152,7 +152,7 @@ export const emailFixtures: EmailFixture[] = [
 		title: 'Bestellungen in Text und Anhang',
 		description: 'Eine Bestellung steht im E-Mail-Text, eine weitere im PDF.',
 		expectedHttpStatus: 201,
-		expectedFutureStatus: 'review',
+		expectedFutureStatus: 'transferred',
 		payload: email({
 			messageId: 'mock-text-und-anhang@example.test',
 			subject: 'Bestellungen 8001 und 8002',
@@ -198,6 +198,28 @@ export const emailFixtures: EmailFixture[] = [
 				orderNumber: '9001',
 				itemNumber: 'ART-6001',
 				quantity: null
+			}
+		]
+	},
+	{
+		id: 'erp-unavailable',
+		title: 'ERP nicht erreichbar',
+		description: 'Vollständige Bestellung, die simulierte ERP-Schnittstelle antwortet aber mit einem Fehler.',
+		expectedHttpStatus: 201,
+		expectedFutureStatus: 'transfer_failed',
+		payload: email({
+			messageId: 'mock-erp-fehler-3301@example.test',
+			subject: 'Bestellung 3301',
+			body: 'Bestellung 3301, Kunde Bürobedarf Nord GmbH, Artikel ART-3301, Menge 20.',
+			attachments: []
+		}),
+		expectedOrders: [
+			{
+				source: 'email_body',
+				customerName: 'Bürobedarf Nord GmbH',
+				orderNumber: '3301',
+				itemNumber: 'ART-3301',
+				quantity: 20
 			}
 		]
 	},

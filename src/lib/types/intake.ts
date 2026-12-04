@@ -33,7 +33,7 @@ export interface ApiErrorResponse {
 export const intakeStatuses = [
 	'new',
 	'extracting',
-	'review',
+	'transferring',
 	'clarification',
 	'extraction_failed',
 	'transfer_failed',

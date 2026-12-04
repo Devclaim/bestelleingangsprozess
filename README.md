@@ -64,8 +64,8 @@ Nur die SvelteKit-Anwendung kommuniziert mit Supabase; der Browser spricht nie d
 
 1. Eine neue Bestellung wird an einen SvelteKit-Server-Endpunkt übergeben. Im Proof of Concept wird dies über das Debug-Fenster simuliert; produktiv könnte ein E-Mail-Dienst denselben Endpunkt per Webhook aufrufen.
 2. SvelteKit speichert den Eingang und das Originaldokument in Supabase und vergibt den Status `new`.
-3. Die Extraktion wird im Proof of Concept durch Mock-Daten simuliert. Anschließend validiert SvelteKit die Pflichtfelder und setzt den Status beispielsweise auf `review`, `clarification` oder `extraction_failed`.
-4. Gültige Bestellungen werden über die ERP-Schnittstelle übertragen und nach bestätigter Übernahme als `transferred` gespeichert.
+3. Die Extraktion läuft über einen KI-Endpunkt, der im Proof of Concept simuliert wird (`/api/mock/extraction`, mit API-Key). Für einen echten Dienst werden nur `EXTRACTION_API_URL` und `EXTRACTION_API_KEY` geändert. Anschließend validiert SvelteKit die Pflichtfelder und setzt bei fehlenden Angaben den Status `clarification`. Vollständige Bestellungen gehen automatisch an das ERP, das ebenfalls simuliert wird (`/api/mock/erp`, mit API-Key, `ERP_API_URL` / `ERP_API_KEY`).
+4. Gültige Bestellungen werden über die ERP-Schnittstelle übertragen und nach bestätigter Übernahme mit ERP-ID als `transferred` gespeichert, sonst als `transfer_failed`.
 5. Das Dashboard liest Bestellungen und Kennzahlen aus Supabase und zeigt dadurch jederzeit den aktuellen Prozessstand an.
 
 ## Ausblick
@@ -77,10 +77,36 @@ Nur die SvelteKit-Anwendung kommuniziert mit Supabase; der Browser spricht nie d
 - **Webhook eines E-Mail-Dienstes** (z. B. Inbound-Parsing eines Mail-Providers): Der Dienst ruft den Endpunkt auf. Jeder Aufruf wird über eine Signatur des Anbieters oder ein gemeinsames Secret im Header geprüft.
 - **Abruf aus dem Postfach** (z. B. Microsoft 365 per Graph API oder IMAP): Die Anwendung holt die E-Mails selbst ab. Ein öffentlich erreichbarer Endpunkt entfällt dann; geschützt werden stattdessen die Zugangsdaten zum Postfach.
 
+### Live-Aktualisierung
+
+Das Dashboard fragt während der Verarbeitung alle paar Sekunden neue Daten ab. Besser wären echte Push-Updates: Ein Supabase Database Webhook meldet Statusänderungen an die Anwendung, und diese leitet sie per Server-Sent Events an den Browser weiter. So bleibt es dabei, dass nur die Anwendung mit Supabase spricht.
+
+### Klärung unvollständiger Bestellungen
+
+Im PoC endet eine unvollständige Bestellung im Status `clarification`; die Buttons auf der Detailseite sind noch nicht angebunden. Ein reines „Als geklärt markieren“ reicht nicht, weil die Daten dann weiterhin unvollständig wären. Stattdessen ergänzt ein Mitarbeiter die fehlenden Angaben direkt in der Anwendung, zum Beispiel nach Rücksprache mit dem Kunden. Danach läuft dieselbe Pflichtfeldprüfung erneut und die Bestellung geht über denselben Weg an das ERP. Das ursprüngliche Extraktionsergebnis bleibt erhalten (`extraction_raw`), und jede Änderung wird mit Mitarbeiter und Zeitpunkt im Verlauf festgehalten. Wer klärt und ob Rückfragen an den Kunden automatisch versendet werden dürfen, ist mit dem Kunden abzustimmen (siehe Fragenkatalog).
+
+### Anhänge herunterladen
+
+Der PoC speichert von Anhängen nur die Metadaten. Mit einem privaten Supabase-Storage-Bucket werden die Originaldateien beim Eingang mitgespeichert (`storage_path`). Auf der Detailseite lassen sie sich dann herunterladen: Eine Server-Route der Anwendung lädt die Datei aus dem Bucket und liefert sie an den Browser aus, sodass dieser weiterhin nicht direkt mit Supabase spricht.
+
+### Robusterer Routenschutz
+
+Im PoC prüft das Layout des angemeldeten Bereichs (`(app)/+layout.server.ts`), ob ein Benutzer angemeldet ist. Diese Prüfung greift nur für Seiten in dieser Gruppe. API-Routen und Form Actions müssen sich selbst schützen, und eine neue Route außerhalb der Gruppe wäre versehentlich öffentlich. Robuster wäre eine zentrale Prüfung in `hooks.server.ts`: Jede Anfrage gilt standardmäßig als geschützt, nur ausdrücklich freigegebene Routen (z. B. `/login`) sind ohne Anmeldung erreichbar. Row Level Security in Supabase bleibt als zweite Schutzebene bestehen.
+
 ### Anmeldung
 
 Der PoC nutzt E-Mail und Passwort. Produktiv wäre eine Anmeldung ohne eigenes Passwort sinnvoller: per Magic Link oder, falls der Kunde Microsoft 365 nutzt, per Single Sign-on über Microsoft Entra ID. Beides unterstützt Supabase Auth.
 
+### Bedienung des Dashboards
+
+Für den täglichen Einsatz mit 50–100 Bestellungen pro Tag wären einige UI/UX-Verbesserungen sinnvoll:
+
+- Tabelle nach Spalten sortieren (z. B. Eingangsdatum, Kunde, Status)
+- Weitere Filter, etwa nach Zeitraum, Kunde oder Absender
+- Volltextsuche über Betreff, Kunde und Bestellnummer
+- Pagination und serverseitiges Filtern, sobald die Datenmenge wächst
+- Filter und Sortierung in der URL speichern, damit Ansichten geteilt werden können
+- Kennzahlen über längere Zeiträume, z. B. Durchsatz und Fehlerquote pro Woche
 
 ## Persönliche Reflexion
 

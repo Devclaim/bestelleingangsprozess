@@ -41,7 +41,7 @@ Eine E-Mail (`order_intakes`) kann mehrere Bestellungen (`orders`) erzeugen, z. 
 create type public.intake_status as enum (
   'new',
   'extracting',
-  'review',
+  'transferring',
   'clarification',
   'extraction_failed',
   'transfer_failed',

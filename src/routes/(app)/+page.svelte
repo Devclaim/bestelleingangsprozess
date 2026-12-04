@@ -2,20 +2,23 @@
 	import IntakeTable from '#lib/components/intake/IntakeTable.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import KpiCard from '#lib/components/ui/KpiCard.svelte';
+	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
 	import { formatPercent } from '#lib/format.js';
 	import { computeMetrics } from '#lib/intake-metrics.js';
-	import { errorStatuses, processingStatuses } from '#lib/intake-status.js';
-	import type { OrderIntake } from '#lib/types/intake.js';
+	import { errorStatuses, intakeStatusMeta, processingStatuses } from '#lib/intake-status.js';
+	import { refreshWhile } from '#lib/refresh-while.svelte.js';
+	import type { IntakeStatus, OrderIntake } from '#lib/types/intake.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	let intakes = $derived(data.intakes);
 	let metrics = $derived(computeMetrics(intakes));
 
+	refreshWhile(() => intakes.some((i) => processingStatuses.includes(i.status)));
+
 	const filters: { id: string; label: string; matches: (intake: OrderIntake) => boolean }[] = [
 		{ id: 'all', label: 'Alle', matches: () => true },
 		{ id: 'processing', label: 'In Verarbeitung', matches: (i) => processingStatuses.includes(i.status) },
-		{ id: 'review', label: 'Zu prüfen', matches: (i) => i.status === 'review' },
 		{ id: 'clarification', label: 'In Klärung', matches: (i) => i.status === 'clarification' },
 		{ id: 'errors', label: 'Fehler', matches: (i) => errorStatuses.includes(i.status) },
 		{ id: 'transferred', label: 'Übermittelt', matches: (i) => i.status === 'transferred' }
@@ -24,6 +27,8 @@
 	let activeFilterId = $state('all');
 	let activeFilter = $derived(filters.find((f) => f.id === activeFilterId) ?? filters[0]);
 	let visibleIntakes = $derived(intakes.filter(activeFilter.matches));
+
+	const legend = Object.entries(intakeStatusMeta) as [IntakeStatus, { description: string }][];
 </script>
 
 <svelte:head>
@@ -52,9 +57,8 @@
 		tone={metrics.errorRate > 0.1 ? 'danger' : 'default'}
 	/>
 	<KpiCard
-		label="Offen zur Bearbeitung"
+		label="In Klärung"
 		value={metrics.needsAttention}
-		hint="zu prüfen oder in Klärung"
 		tone={metrics.needsAttention > 0 ? 'warning' : 'default'}
 	/>
 	<KpiCard label="An ERP übermittelt" value={metrics.transferredToday} hint="Eingänge heute" />
@@ -84,4 +88,15 @@
 	<div class="-m-5">
 		<IntakeTable intakes={visibleIntakes} />
 	</div>
+</Card>
+
+<Card class="mt-6" title="Status">
+	<dl class="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+		{#each legend as [status, meta] (status)}
+			<div class="flex items-start gap-3">
+				<dt class="w-36 shrink-0"><StatusBadge {status} /></dt>
+				<dd class="text-slate-400">{meta.description}</dd>
+			</div>
+		{/each}
+	</dl>
 </Card>

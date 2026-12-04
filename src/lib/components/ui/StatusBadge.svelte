@@ -5,7 +5,8 @@
 
 	let { status }: { status: IntakeStatus } = $props();
 
-	let meta = $derived(intakeStatusMeta[status]);
+	// Unknown values (e.g. old rows from the database) are shown as-is instead of crashing.
+	let meta = $derived(intakeStatusMeta[status] ?? { label: status, tone: 'neutral' as const });
 </script>
 
 <Badge tone={meta.tone}>

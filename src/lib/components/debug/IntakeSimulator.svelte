@@ -5,7 +5,7 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import Button from '#lib/components/ui/Button.svelte';
-	import { emailFixtures } from '#lib/mock/email-fixtures.js';
+	import { emailFixtures, type EmailFixture } from '#lib/mock/email-fixtures.js';
 
 	type Result = { ok: boolean; httpStatus: number | null; body: unknown };
 
@@ -16,21 +16,25 @@
 	let result = $state<Result | null>(null);
 
 	/** Gives each send its own messageId so later duplicate detection does not reject it. */
-	function buildPayload(): unknown {
-		const payload = fixture.payload;
-		if (!freshMessageId || typeof payload !== 'object' || payload === null) return payload;
-		return { ...payload, messageId: `${fixture.id}-${crypto.randomUUID()}@mock.test` };
+	function buildPayload(item: EmailFixture, fresh: boolean): unknown {
+		const payload = item.payload;
+		if (!fresh || typeof payload !== 'object' || payload === null) return payload;
+		return { ...payload, messageId: `${item.id}-${crypto.randomUUID()}@mock.test` };
+	}
+
+	function post(payload: unknown) {
+		return fetch('/api/intakes', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify(payload)
+		});
 	}
 
 	async function send() {
 		sending = true;
 		result = null;
 		try {
-			const res = await fetch('/api/intakes', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(buildPayload())
-			});
+			const res = await post(buildPayload(fixture, freshMessageId));
 			result = {
 				ok: res.status === fixture.expectedHttpStatus,
 				httpStatus: res.status,
@@ -38,6 +42,42 @@
 			};
 			// Reload page data so the dashboard shows the new intake.
 			if (res.status === 201) await invalidateAll();
+		} catch {
+			result = { ok: false, httpStatus: null, body: { error: 'API nicht erreichbar' } };
+		} finally {
+			sending = false;
+		}
+	}
+
+	/** Empties the dashboard: deletes all intakes. */
+	async function clearAll() {
+		sending = true;
+		result = null;
+		try {
+			const res = await fetch('/api/debug/intakes', { method: 'DELETE' });
+			result = { ok: res.ok, httpStatus: res.status, body: await res.json() };
+			await invalidateAll();
+		} catch {
+			result = { ok: false, httpStatus: null, body: { error: 'API nicht erreichbar' } };
+		} finally {
+			sending = false;
+		}
+	}
+
+	/** Fills the dashboard: sends every fixture that the API accepts, each with a new messageId. */
+	async function sendAll() {
+		sending = true;
+		result = null;
+		const accepted = emailFixtures.filter((item) => item.expectedHttpStatus === 201);
+		try {
+			const responses = await Promise.all(accepted.map((item) => post(buildPayload(item, true))));
+			const created = responses.filter((res) => res.status === 201).length;
+			result = {
+				ok: created === accepted.length,
+				httpStatus: null,
+				body: { created, total: accepted.length }
+			};
+			await invalidateAll();
 		} catch {
 			result = { ok: false, httpStatus: null, body: { error: 'API nicht erreichbar' } };
 		} finally {
@@ -64,7 +104,7 @@
 			<div class={['rounded-md border p-2', result.ok ? 'border-emerald-500/50' : 'border-red-500/50']}>
 				<p class="font-medium">
 					<span class={result.ok ? 'text-emerald-400' : 'text-red-400'}>{result.ok ? '✓' : '✗'}</span>
-					HTTP {result.httpStatus ?? '–'}
+					{result.httpStatus ? `HTTP ${result.httpStatus}` : 'Alle'}
 				</p>
 				<pre class="mt-1 overflow-x-auto">{JSON.stringify(result.body, null, 2)}</pre>
 			</div>
@@ -96,5 +136,10 @@
 		<Button class="flex-1" onclick={send} disabled={sending}>
 			{sending ? 'Sendet …' : 'Senden'}
 		</Button>
+	</div>
+
+	<div class="flex gap-3">
+		<Button class="flex-1" variant="secondary" onclick={sendAll} disabled={sending}>Alle senden</Button>
+		<Button class="flex-1" variant="danger" onclick={clearAll} disabled={sending}>Alle löschen</Button>
 	</div>
 </div>

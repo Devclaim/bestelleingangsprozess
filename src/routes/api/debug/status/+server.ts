@@ -1,6 +1,8 @@
 // Dev-only endpoint for the debug window. Not available in production builds.
 import { dev } from '$app/env';
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '$app/env/private';
+import { checkErpHealth } from '#lib/server/erp/erp-client.js';
+import { checkExtractionHealth } from '#lib/server/extraction/extraction-client.js';
 import { createAdminClient } from '#lib/server/supabase/clients.js';
 import type { DatabaseState, DebugStatusResponse } from '#lib/types/debug.js';
 import { error, json } from '@sveltejs/kit';
@@ -50,12 +52,19 @@ async function checkDatabase(): Promise<{ state: DatabaseState; detail: string |
 export const GET: RequestHandler = async ({ locals }) => {
 	if (!dev) error(404);
 
-	const [supabase, database] = await Promise.all([checkSupabase(), checkDatabase()]);
+	const [supabase, database, extraction, erp] = await Promise.all([
+		checkSupabase(),
+		checkDatabase(),
+		checkExtractionHealth(),
+		checkErpHealth()
+	]);
 
 	return json({
 		supabase,
 		database: database.state,
 		databaseDetail: database.detail,
+		extraction,
+		erp,
 		userEmail: locals.user?.email ?? null,
 		checkedAt: new Date().toISOString()
 	} satisfies DebugStatusResponse);

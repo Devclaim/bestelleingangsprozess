@@ -31,9 +31,7 @@ export function computeMetrics(intakes: OrderIntake[], now = new Date()): Intake
 		errorRate: finished.length > 0 ? failed.length / finished.length : 0,
 		failedToday: failed.length,
 		finishedToday: finished.length,
-		needsAttention: intakes.filter(
-			(intake) => intake.status === 'review' || intake.status === 'clarification'
-		).length,
+		needsAttention: intakes.filter((intake) => intake.status === 'clarification').length,
 		transferredToday: today.filter((intake) => intake.status === 'transferred').length
 	};
 }

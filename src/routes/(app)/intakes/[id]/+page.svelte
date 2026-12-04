@@ -4,12 +4,15 @@
 	import Card from '#lib/components/ui/Card.svelte';
 	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
 	import { formatBytes, formatDate, formatDateTime } from '#lib/format.js';
-	import { errorStatuses, intakeStatusMeta } from '#lib/intake-status.js';
+	import { errorStatuses, intakeStatusMeta, processingStatuses } from '#lib/intake-status.js';
+	import { refreshWhile } from '#lib/refresh-while.svelte.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	let intake = $derived(data.intake);
-	let canTransfer = $derived(intake.status === 'review' || intake.status === 'transfer_failed');
+
+	refreshWhile(() => processingStatuses.includes(intake.status));
+	let canTransfer = $derived(intake.status === 'transfer_failed');
 	let isError = $derived(errorStatuses.includes(intake.status) || intake.status === 'clarification');
 </script>
 

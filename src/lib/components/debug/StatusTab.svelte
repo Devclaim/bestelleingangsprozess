@@ -1,5 +1,10 @@
 <script lang="ts">
-	import type { DatabaseState, DebugStatusResponse, SupabaseConnection } from '#lib/types/debug.js';
+	import type {
+		DatabaseState,
+		DebugStatusResponse,
+		ServiceHealth,
+		SupabaseConnection
+	} from '#lib/types/debug.js';
 	import { onMount } from 'svelte';
 
 	type Meta = { label: string; dot: string };
@@ -21,12 +26,21 @@
 		error: { label: 'Fehler', dot: 'bg-red-400' }
 	};
 
+	const serviceMeta: Record<ServiceHealth, Meta> = {
+		ready: { label: 'Bereit', dot: 'bg-emerald-400' },
+		not_configured: { label: 'Nicht konfiguriert', dot: 'bg-slate-500' },
+		unauthorized: { label: 'Key ungültig', dot: 'bg-red-400' },
+		unreachable: { label: 'Nicht erreichbar', dot: 'bg-red-400' }
+	};
+
 	const pending: Meta = { label: 'Wird geprüft …', dot: 'bg-slate-500' };
 	const unknown: Meta = { label: 'Prüfung fehlgeschlagen', dot: 'bg-red-400' };
 
 	let fallback = $derived(failed ? unknown : pending);
 	let connection = $derived(status ? connectionMeta[status.supabase.connection] : fallback);
 	let database = $derived(status ? databaseMeta[status.database] : fallback);
+	let extraction = $derived(status ? serviceMeta[status.extraction] : fallback);
+	let erp = $derived(status ? serviceMeta[status.erp] : fallback);
 	let login = $derived<Meta>(
 		status
 			? status.userEmail
@@ -85,5 +99,17 @@
 		{@render row('Verbindung', connection, connectionDetail)}
 		{@render row('Datenbank', database, status?.databaseDetail ?? null)}
 		{@render row('Login', login)}
+	</div>
+
+	<h3 class="mt-5 text-xs font-semibold tracking-wide text-slate-400 uppercase">
+		KI-Extraktion (simuliert)
+	</h3>
+	<div class="mt-1 divide-y divide-slate-800">
+		{@render row('Endpunkt', extraction)}
+	</div>
+
+	<h3 class="mt-5 text-xs font-semibold tracking-wide text-slate-400 uppercase">ERP (simuliert)</h3>
+	<div class="mt-1 divide-y divide-slate-800">
+		{@render row('Endpunkt', erp)}
 	</div>
 </div>
