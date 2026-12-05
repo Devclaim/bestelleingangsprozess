@@ -107,7 +107,7 @@ Supabase bündelt damit Datenbank, Authentifizierung und Dateispeicher, ohne das
 
 ### Live-Aktualisierung
 
-Das Dashboard fragt während der Verarbeitung alle paar Sekunden neue Daten ab. Besser wären echte Push-Updates: Ein Supabase Database Webhook meldet Statusänderungen an die Anwendung, und diese leitet sie per Server-Sent Events an den Browser weiter. So bleibt es dabei, dass nur die Anwendung mit Supabase spricht.
+Das Dashboard fragt während der Verarbeitung alle paar Sekunden neue Daten ab. Besser wären echte Push-Updates über Supabase Realtime: Die Anwendung abonniert serverseitig per WebSocket die Änderungen an den Eingängen und leitet sie per Server-Sent Events an den Browser weiter. So bleibt es dabei, dass nur die Anwendung mit Supabase spricht. Produktiv würde die Anwendung ohnehin auf einem dauerhaft laufenden Server betrieben (z. B. Azure App Service), nicht serverless.
 
 ### Klärung unvollständiger Bestellungen
 

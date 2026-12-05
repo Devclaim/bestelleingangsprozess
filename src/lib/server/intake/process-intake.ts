@@ -1,6 +1,6 @@
 // Automatic processing of a stored intake: extraction → save orders → required-field check → ERP.
 import { extractOrders } from '#lib/server/extraction/extraction-client.js';
-import { findMissingFields } from '#lib/server/extraction/order-check.js';
+import { findMissingFields } from '#lib/server/intake/order-validation.js';
 import { transferOrders } from '#lib/server/erp/erp-client.js';
 import type { ExtractedOrder } from '#lib/types/extraction.js';
 import type { IncomingEmailRequest, IntakeStatus } from '#lib/types/intake.js';

@@ -1,6 +1,6 @@
 // Intake endpoint for incoming emails. Open in the PoC; see "Ausblick" in README.md.
 import { dev } from '$app/env';
-import { processIntake } from '#lib/server/extraction/process-intake.js';
+import { processIntake } from '#lib/server/intake/process-intake.js';
 import { storeIncomingEmail } from '#lib/server/intake/intake-service.js';
 import { validateIncomingEmail } from '#lib/server/intake/intake-validation.js';
 import { createAdminClient } from '#lib/server/supabase/clients.js';
