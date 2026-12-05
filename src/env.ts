@@ -29,6 +29,10 @@ export const variables = defineEnvVars({
 		description: 'API key for the ERP interface',
 		schema: optional
 	},
+	DEMO_MODE: {
+		description: 'true shows the debug window outside of dev mode (signed-in users only)',
+		schema: (value: string | undefined) => value?.trim() === 'true'
+	},
 	SUPABASE_SECRET_KEY: {
 		description: 'Secret key; bypasses RLS. Only used by the intake API',
 		schema: optional

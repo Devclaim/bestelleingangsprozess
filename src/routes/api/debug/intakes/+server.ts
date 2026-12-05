@@ -1,11 +1,11 @@
-// Dev-only: deletes all intakes (attachments, orders and history cascade). Used by the debug window.
-import { dev } from '$app/env';
+// Debug tools: deletes all intakes (attachments, orders and history cascade). Used by the debug window.
+import { debugEnabled } from '#lib/server/debug.js';
 import { createAdminClient } from '#lib/server/supabase/clients.js';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
 export const DELETE: RequestHandler = async ({ locals }) => {
-	if (!dev) error(404);
+	if (!debugEnabled(locals.user)) error(404);
 	if (!locals.user) error(401);
 
 	const admin = createAdminClient();

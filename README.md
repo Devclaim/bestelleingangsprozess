@@ -11,7 +11,7 @@ Browser ──► SvelteKit (Seiten, Login, API-Routen) ──► Supabase (Post
                        └──► ERP-Schnittstelle (simuliert: /api/mock/erp)
 ```
 
-Die gesamte Anwendung ist eine SvelteKit-App. Sie nimmt E-Mails über `POST /api/intakes` an, verarbeitet sie im Hintergrund und rendert das Dashboard serverseitig. Nur die Anwendung spricht mit Supabase; alle Schlüssel bleiben auf dem Server. Extraktion und ERP sind eigene HTTP-Endpunkte mit API-Key und lassen sich über Umgebungsvariablen durch echte Dienste ersetzen.
+Die gesamte Anwendung ist eine SvelteKit-App. Sie nimmt E-Mails über `POST /api/intakes` an, verarbeitet sie und rendert das Dashboard serverseitig. Nur die Anwendung spricht mit Supabase; alle Schlüssel bleiben auf dem Server. Extraktion und ERP sind eigene HTTP-Endpunkte mit API-Key und lassen sich über Umgebungsvariablen durch echte Dienste ersetzen.
 
 ![Prozessdiagramm des automatisierten Bestelleingangsprozesses](./prozessdiagramm.png)
 
@@ -38,6 +38,7 @@ Voraussetzungen: Node.js (aktuelle LTS-Version), npm und ein kostenloses Supabas
    | `SUPABASE_SECRET_KEY` | Secret Key, nur für die Verarbeitung im Hintergrund |
    | `EXTRACTION_API_URL` / `EXTRACTION_API_KEY` | KI-Extraktion, Standard: simulierter Endpunkt |
    | `ERP_API_URL` / `ERP_API_KEY` | ERP-Schnittstelle, Standard: simulierter Endpunkt |
+   | `DEMO_MODE` | `true` zeigt das Debug-Fenster auch im Deployment (nur angemeldet) |
 
    Die URLs der simulierten Dienste zeigen auf `http://localhost:5173`. Läuft der Dev-Server auf einem anderen Port, müssen sie angepasst werden.
 
@@ -49,7 +50,7 @@ Voraussetzungen: Node.js (aktuelle LTS-Version), npm und ein kostenloses Supabas
    npm run dev
    ```
 
-Im Entwicklungsmodus gibt es unten links ein Debug-Fenster. Es zeigt den Status von Supabase, Extraktion und ERP und kann Test-E-Mails einzeln oder alle auf einmal senden sowie alle Eingänge löschen.
+Im Entwicklungsmodus (oder mit `DEMO_MODE=true`) gibt es unten links ein Debug-Fenster. Es zeigt den Status von Supabase, Extraktion und ERP und kann Test-E-Mails einzeln oder alle auf einmal senden sowie alle Eingänge löschen.
 
 Typen prüfen: `npm run check`
 
@@ -60,10 +61,10 @@ Typen prüfen: `npm run check`
 - **Datenmodell statt einer Tabelle `bestellungen`.** Eine E-Mail kann mehrere Bestellungen enthalten (z. B. zwei PDFs) und eine Bestellung mehrere Positionen. Deshalb gibt es Eingänge, Bestellungen, Positionen, Anhänge und einen Statusverlauf.
 - **Feinere Status als im Beispiel.** `neu`, `in_pruefung`, `fehlerhaft` und `uebermittelt` sind aufgeteilt, damit sichtbar ist, an welcher Stelle ein Eingang hängt (z. B. Extraktions- oder Übertragungsfehler, Klärung).
 - **Externe Dienste als eigene Endpunkte simuliert.** Extraktion und ERP werden wie echte APIs per URL und API-Key aufgerufen. Ein echter Dienst ersetzt den Mock, ohne dass sich der Code ändert. Die Extraktion liefert hinterlegte Beispieldaten passend zur Test-E-Mail; eine echte PDF-Verarbeitung findet nicht statt.
-- **Mock-Bestellungen über das Debug-Fenster.** Der Button zum Auslösen neuer Bestellungen liegt im Debug-Fenster statt im Dashboard, damit Testwerkzeuge klar von der eigentlichen Oberfläche getrennt sind. Das Fenster gibt es nur im Entwicklungsmodus.
+- **Mock-Bestellungen über das Debug-Fenster.** Der Button zum Auslösen neuer Bestellungen liegt im Debug-Fenster statt im Dashboard, damit Testwerkzeuge klar von der eigentlichen Oberfläche getrennt sind. Das Fenster gibt es nur im Entwicklungsmodus oder mit `DEMO_MODE=true` für angemeldete Benutzer.
 - **Nur die Anwendung spricht mit Supabase.** So bleiben Schlüssel und Datenzugriff an einer Stelle kontrolliert.
 - **E-Mail und Passwort statt Magic Link.** Für den PoC muss so kein E-Mail-Versand eingerichtet werden.
-- **Verarbeitung im Hintergrund.** Die Eingangs-API antwortet sofort, die Verarbeitung läuft danach weiter. Das funktioniert auf einem dauerhaft laufenden Node-Server; bei Serverless-Hosting wäre eine Warteschlange nötig.
+- **Verarbeitung im Hintergrund nur lokal.** Lokal antwortet die Eingangs-API sofort und die Verarbeitung läuft danach weiter, damit das Dashboard jeden Schritt zeigt. Im Deployment wartet die API, bis die Verarbeitung abgeschlossen ist, weil Serverless-Funktionen nach der Antwort beendet werden können. Produktiv wäre dafür eine Warteschlange sinnvoll.
 - **Nur Metadaten der Anhänge.** Originaldateien werden noch nicht gespeichert (siehe Ausblick).
 - **Eine Benutzerrolle.** Alle angemeldeten Mitarbeiter sehen alle Eingänge.
 

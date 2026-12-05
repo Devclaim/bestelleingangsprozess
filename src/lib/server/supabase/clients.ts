@@ -1,6 +1,6 @@
 // Server-only Supabase clients. The browser never talks to Supabase directly.
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, SUPABASE_URL } from '$app/env/private';
-import { createServerClient } from '@supabase/ssr';
+import { createServerClient, type SetAllCookies } from '@supabase/ssr';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Cookies } from '@sveltejs/kit';
 
@@ -14,7 +14,7 @@ export function createUserClient(cookies: Cookies): SupabaseClient | null {
 	return createServerClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 		cookies: {
 			getAll: () => cookies.getAll(),
-			setAll: (cookiesToSet) => {
+			setAll: (cookiesToSet: Parameters<SetAllCookies>[0]) => {
 				// httpOnly: only the server reads the session, so scripts in the browser can't.
 				for (const { name, value, options } of cookiesToSet) {
 					cookies.set(name, value, { ...options, path: '/', httpOnly: true });

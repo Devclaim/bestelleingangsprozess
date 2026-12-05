@@ -1,4 +1,5 @@
 // Intake endpoint for incoming emails. Open in the PoC; see "Ausblick" in README.md.
+import { dev } from '$app/env';
 import { processIntake } from '#lib/server/extraction/process-intake.js';
 import { storeIncomingEmail } from '#lib/server/intake/intake-service.js';
 import { validateIncomingEmail } from '#lib/server/intake/intake-validation.js';
@@ -40,11 +41,12 @@ export const POST: RequestHandler = async ({ request }) => {
 		return errorResponse(500, 'The email could not be stored.');
 	}
 
-	// Extraction runs in the background so the sender gets a quick answer.
-	// PoC: fine on a long-running Node server; serverless hosting would need a queue.
-	processIntake(supabase, stored.intake.id, result.data).catch((error) =>
+	const processing = processIntake(supabase, stored.intake.id, result.data).catch((error) =>
 		console.error('Processing intake failed:', error)
 	);
+	// Locally processing runs in the background so the dashboard shows each step.
+	// Serverless hosting (Netlify) may stop the function after the response, so wait there.
+	if (!dev) await processing;
 
 	return json(stored.intake, { status: 201 });
 };

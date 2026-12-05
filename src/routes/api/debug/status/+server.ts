@@ -1,6 +1,6 @@
-// Dev-only endpoint for the debug window. Not available in production builds.
-import { dev } from '$app/env';
+// Endpoint for the debug window. Only available when the debug tools are enabled.
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '$app/env/private';
+import { debugEnabled } from '#lib/server/debug.js';
 import { checkErpHealth } from '#lib/server/erp/erp-client.js';
 import { checkExtractionHealth } from '#lib/server/extraction/extraction-client.js';
 import { createAdminClient } from '#lib/server/supabase/clients.js';
@@ -50,7 +50,7 @@ async function checkDatabase(): Promise<{ state: DatabaseState; detail: string |
 }
 
 export const GET: RequestHandler = async ({ locals }) => {
-	if (!dev) error(404);
+	if (!debugEnabled(locals.user)) error(404);
 
 	const [supabase, database, extraction, erp] = await Promise.all([
 		checkSupabase(),
