@@ -95,6 +95,8 @@ export async function listIntakes(supabase: SupabaseClient, limit = 200): Promis
 		.from('order_intakes')
 		.select(INTAKE_SELECT)
 		.order('received_at', { ascending: false })
+		// Same receipt time (e.g. old test emails): newest stored first.
+		.order('accepted_at', { ascending: false })
 		.limit(limit);
 
 	if (error) throw new Error(`Loading intakes failed: ${error.message}`);

@@ -15,11 +15,15 @@
 	let sending = $state(false);
 	let result = $state<Result | null>(null);
 
-	/** Gives each send its own messageId so later duplicate detection does not reject it. */
+	/** Uses the current time as receipt time; a fresh messageId avoids duplicate rejection. */
 	function buildPayload(item: EmailFixture, fresh: boolean): unknown {
 		const payload = item.payload;
-		if (!fresh || typeof payload !== 'object' || payload === null) return payload;
-		return { ...payload, messageId: `${item.id}-${crypto.randomUUID()}@mock.test` };
+		if (typeof payload !== 'object' || payload === null) return payload;
+		return {
+			...payload,
+			receivedAt: new Date().toISOString(),
+			...(fresh && { messageId: `${item.id}-${crypto.randomUUID()}@mock.test` })
+		};
 	}
 
 	function post(payload: unknown) {

@@ -64,7 +64,7 @@ Typen prüfen: `npm run check`
 - **Mock-Bestellungen über das Debug-Fenster.** Der Button zum Auslösen neuer Bestellungen liegt im Debug-Fenster statt im Dashboard, damit Testwerkzeuge klar von der eigentlichen Oberfläche getrennt sind. Das Fenster gibt es nur im Entwicklungsmodus oder mit `DEMO_MODE=true` für angemeldete Benutzer.
 - **Nur die Anwendung spricht mit Supabase.** So bleiben Schlüssel und Datenzugriff an einer Stelle kontrolliert.
 - **E-Mail und Passwort statt Magic Link.** Für den PoC muss so kein E-Mail-Versand eingerichtet werden.
-- **Verarbeitung im Hintergrund nur lokal.** Lokal antwortet die Eingangs-API sofort und die Verarbeitung läuft danach weiter, damit das Dashboard jeden Schritt zeigt. Im Deployment wartet die API, bis die Verarbeitung abgeschlossen ist, weil Serverless-Funktionen nach der Antwort beendet werden können. Produktiv wäre dafür eine Warteschlange sinnvoll.
+- **Verarbeitung im Hintergrund.** Die Eingangs-API antwortet sofort und die Verarbeitung läuft danach weiter, damit das Dashboard jeden Schritt zeigt. Auf Netlify hält `waitUntil` die Funktion bis zum Ende der Verarbeitung am Leben. Produktiv wäre eine Warteschlange robuster, weil ein Abbruch der Funktion die Verarbeitung sonst unterbricht.
 - **Nur Metadaten der Anhänge.** Originaldateien werden noch nicht gespeichert (siehe Ausblick).
 - **Eine Benutzerrolle.** Alle angemeldeten Mitarbeiter sehen alle Eingänge.
 

@@ -4,7 +4,7 @@
 	import KpiCard from '#lib/components/ui/KpiCard.svelte';
 	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
 	import { formatPercent } from '#lib/format.js';
-	import { computeMetrics } from '#lib/intake-metrics.js';
+	import { computeMetrics, type MetricsScope } from '#lib/intake-metrics.js';
 	import { errorStatuses, intakeStatusMeta, processingStatuses } from '#lib/intake-status.js';
 	import { refreshWhile } from '#lib/refresh-while.svelte.js';
 	import type { IntakeStatus, OrderIntake } from '#lib/types/intake.js';
@@ -12,7 +12,13 @@
 
 	let { data }: PageProps = $props();
 	let intakes = $derived(data.intakes);
-	let metrics = $derived(computeMetrics(intakes));
+	let scope = $state<MetricsScope>('all');
+	let metrics = $derived(computeMetrics(intakes, scope));
+
+	const scopes: { id: MetricsScope; label: string }[] = [
+		{ id: 'all', label: 'Gesamt' },
+		{ id: 'today', label: 'Heute' }
+	];
 
 	refreshWhile(() => intakes.some((i) => processingStatuses.includes(i.status)));
 
@@ -42,26 +48,40 @@
 			Automatisch erfasste Bestell-E-Mails und ihr aktueller Verarbeitungsstand.
 		</p>
 	</div>
+
+	<div class="flex gap-1.5" role="group" aria-label="Zeitraum der Kennzahlen">
+		{#each scopes as option (option.id)}
+			<button
+				type="button"
+				onclick={() => (scope = option.id)}
+				aria-pressed={scope === option.id}
+				class={[
+					'rounded-full px-3 py-1 text-sm font-medium transition-colors',
+					scope === option.id
+						? 'bg-slate-100 text-slate-900'
+						: 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+				]}
+			>
+				{option.label}
+			</button>
+		{/each}
+	</div>
 </div>
 
 <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+	<KpiCard label="Bestellungen" value={metrics.orders} hint="aus {metrics.intakes} E-Mails" />
 	<KpiCard
-		label="Bestellungen heute"
-		value={metrics.ordersToday}
-		hint="aus {metrics.intakesToday} E-Mails"
-	/>
-	<KpiCard
-		label="Fehlerquote heute"
+		label="Fehlerquote"
 		value={formatPercent(metrics.errorRate)}
-		hint="{metrics.failedToday} von {metrics.finishedToday} verarbeiteten Eingängen"
+		hint="{metrics.failed} von {metrics.finished} verarbeiteten Eingängen"
 		tone={metrics.errorRate > 0.1 ? 'danger' : 'default'}
 	/>
 	<KpiCard
 		label="In Klärung"
-		value={metrics.needsAttention}
-		tone={metrics.needsAttention > 0 ? 'warning' : 'default'}
+		value={metrics.clarification}
+		tone={metrics.clarification > 0 ? 'warning' : 'default'}
 	/>
-	<KpiCard label="An ERP übermittelt" value={metrics.transferredToday} hint="Eingänge heute" />
+	<KpiCard label="An ERP übermittelt" value={metrics.transferred} hint="Eingänge" />
 </div>
 
 <Card class="mt-6" title="Eingänge" description="{visibleIntakes.length} von {intakes.length} Eingängen">

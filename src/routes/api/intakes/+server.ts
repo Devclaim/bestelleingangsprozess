@@ -12,7 +12,7 @@ function errorResponse(status: number, error: string, details?: string[]) {
 	return json({ error, details } satisfies ApiErrorResponse, { status });
 }
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, platform }) => {
 	if (!request.headers.get('content-type')?.includes('application/json')) {
 		return errorResponse(415, 'Content-Type must be application/json.');
 	}
@@ -44,9 +44,11 @@ export const POST: RequestHandler = async ({ request }) => {
 	const processing = processIntake(supabase, stored.intake.id, result.data).catch((error) =>
 		console.error('Processing intake failed:', error)
 	);
-	// Locally processing runs in the background so the dashboard shows each step.
-	// Serverless hosting (Netlify) may stop the function after the response, so wait there.
-	if (!dev) await processing;
+	// Processing continues after the response so the dashboard shows each step.
+	// Netlify: waitUntil keeps the function alive until it is done.
+	// Other serverless hosts without waitUntil could stop early, so wait there.
+	if (platform?.context?.waitUntil) platform.context.waitUntil(processing);
+	else if (!dev) await processing;
 
 	return json(stored.intake, { status: 201 });
 };
